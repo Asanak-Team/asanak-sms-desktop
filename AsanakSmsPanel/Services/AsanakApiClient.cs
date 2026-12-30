@@ -30,6 +30,7 @@ namespace AsanakSmsPanel.Services
 
             SharedHttpClient = new HttpClient();
             SharedHttpClient.Timeout = TimeSpan.FromSeconds(45);
+            SharedHttpClient.DefaultRequestHeaders.Accept.Add(new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue("application/json"));
         }
 
         public AsanakApiClient()
@@ -62,25 +63,24 @@ namespace AsanakSmsPanel.Services
         }
 
         public Task<AsanakApiResult<List<long>>> SendTemplateSmsAsync(
-            string baseUrl,
-            string username,
-            string password,
-            int templateId,
-            string destination,
-            List<string> parameters,
-            int? sendToBlacklist)
+        string baseUrl,
+        string username,
+        string password,
+        int templateId,
+        string destination,
+        Dictionary<string, string> parameters,
+        int? sendToBlacklist)
         {
             Dictionary<string, object> payload = new Dictionary<string, object>();
             payload["username"] = username ?? string.Empty;
             payload["password"] = password ?? string.Empty;
-            payload["template_id"] = templateId;
+            payload["template_id"] = templateId.ToString(CultureInfo.InvariantCulture);
             payload["destination"] = destination ?? string.Empty;
-            payload["parameters"] = parameters != null ? parameters.ToArray() : new string[0];
-            if (sendToBlacklist.HasValue)
-            {
-                payload["send_to_blacklist"] = sendToBlacklist.Value;
-            }
-
+            payload["parameters"] = parameters ?? new Dictionary<string, string>();
+            payload["send_to_blacklist"] = sendToBlacklist.HasValue
+                ? sendToBlacklist.Value.ToString(CultureInfo.InvariantCulture)
+                : string.Empty;
+        
             return PostAndParseAsync<List<long>>(baseUrl, "/v2rest/template", payload, ParseLongListData);
         }
 
