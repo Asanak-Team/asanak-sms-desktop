@@ -1223,6 +1223,10 @@ namespace AsanakSmsPanel
 
             for (int i = 0; i < count; i++)
             {
+                string labelText = placeholderLabels != null && i < placeholderLabels.Count
+                    ? string.Format("پارامتر {0} ({{{{{1}}}}}):", i + 1, placeholderLabels[i])
+                    : string.Format("پارامتر شماره {0}:", i + 1);
+                string value = existingValues != null && i < existingValues.Count ? existingValues[i] : string.Empty;
                 string key = placeholderLabels != null && i < placeholderLabels.Count
                     ? placeholderLabels[i]
                     : string.Empty;
@@ -1427,7 +1431,11 @@ namespace AsanakSmsPanel
 
             for (int i = 0; i < _templateBatchRows.Count; i++)
             {
-                 Dictionary<string, string> paramMap = new Dictionary<string, string>();
+                TemplateBatchRow row = _templateBatchRows[i];
+                row.Status = "در حال ارسال...";
+                TemplateBatchGrid.Items.Refresh();
+            
+                Dictionary<string, string> paramMap = new Dictionary<string, string>();
                 for (int p = 0; p < row.Parameters.Count; p++)
                 {
                     string key = (p < _templateParamBoxes.Count && !string.IsNullOrWhiteSpace(Convert.ToString(_templateParamBoxes[p].Tag)))
