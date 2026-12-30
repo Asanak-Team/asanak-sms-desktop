@@ -1223,15 +1223,13 @@ namespace AsanakSmsPanel
 
             for (int i = 0; i < count; i++)
             {
-                string labelText = placeholderLabels != null && i < placeholderLabels.Count
-                    ? string.Format("پارامتر {0} ({{{{{1}}}}}):", i + 1, placeholderLabels[i])
-                    : string.Format("پارامتر شماره {0}:", i + 1);
-                string value = existingValues != null && i < existingValues.Count ? existingValues[i] : string.Empty;
-                AddParamRowControl(labelText, value);
+                string key = placeholderLabels != null && i < placeholderLabels.Count
+                    ? placeholderLabels[i]
+                    : string.Empty;
+                AddParamRowControl(labelText, value, key);
             }
         }
-
-        private void AddParamRowControl(string labelText, string initialValue)
+        private void AddParamRowControl(string labelText, string initialValue, string paramKey = "")
         {
             Grid row = new Grid();
             row.Margin = new Thickness(0, 0, 0, 8);
@@ -1250,7 +1248,8 @@ namespace AsanakSmsPanel
             TextBox box = new TextBox
             {
                 Style = (Style)FindResource("ModernTextBox"),
-                Text = initialValue ?? string.Empty
+                Text = initialValue ?? string.Empty,
+                Tag = paramKey ?? string.Empty
             };
             box.TextChanged += AnyInput_Changed;
             Grid.SetColumn(box, 1);
@@ -1286,6 +1285,20 @@ namespace AsanakSmsPanel
             }
             return list;
         }
+        private Dictionary<string, string> ReadTemplateParamMap()
+        {
+            Dictionary<string, string> dict = new Dictionary<string, string>();
+            for (int i = 0; i < _templateParamBoxes.Count; i++)
+            {
+                string key = Convert.ToString(_templateParamBoxes[i].Tag ?? string.Empty).Trim();
+                if (string.IsNullOrEmpty(key))
+                {
+                    key = "param" + (i + 1);
+                }
+                dict[key] = _templateParamBoxes[i].Text ?? string.Empty;
+            }
+            return dict;
+        }
 
         private void ImportExcelTemplateDests_Click(object sender, RoutedEventArgs e)
         {
@@ -1310,11 +1323,10 @@ namespace AsanakSmsPanel
                 SetStatus("لطفاً حداقل یک شماره مقصد وارد کنید.", false, null);
                 return;
             }
-
-            List<string> parameters = ReadTemplateParamValues();
+            Dictionary<string, string> parameters = ReadTemplateParamMap();
             SetBusy(true, "در حال ارسال پیامک خدماتی با قالب...");
             AsanakApiResult<List<long>> res = await _apiClient.SendTemplateSmsAsync(
-                baseUrl, user, pass, templateId, string.Join(",", dests), parameters, ResolveBlacklist(TemplateBlacklistCombo));
+                baseUrl, user, pass, templateId, string.Join(",", dests), parameters, ResolveBlacklist(TemplateBlacklistCombo));            
             SetBusy(false, null);
 
             if (res.IsSuccess)
@@ -1402,6 +1414,9 @@ namespace AsanakSmsPanel
                 SetStatus("لطفاً شناسه قالب (template_id) را وارد کنید.", false, null);
                 return;
             }
+           
+            
+           
 
             int? blacklist = ResolveBlacklist(TemplateBlacklistCombo);
             int successCount = 0;
@@ -1412,12 +1427,17 @@ namespace AsanakSmsPanel
 
             for (int i = 0; i < _templateBatchRows.Count; i++)
             {
-                TemplateBatchRow row = _templateBatchRows[i];
-                row.Status = "در حال ارسال...";
-                TemplateBatchGrid.Items.Refresh();
+                 Dictionary<string, string> paramMap = new Dictionary<string, string>();
+                for (int p = 0; p < row.Parameters.Count; p++)
+                {
+                    string key = (p < _templateParamBoxes.Count && !string.IsNullOrWhiteSpace(Convert.ToString(_templateParamBoxes[p].Tag)))
+                        ? Convert.ToString(_templateParamBoxes[p].Tag).Trim()
+                        : "param" + (p + 1);
+                    paramMap[key] = row.Parameters[p] ?? string.Empty;
+                }
 
-                AsanakApiResult<List<long>> res = await _apiClient.SendTemplateSmsAsync(
-                    baseUrl, user, pass, templateId, row.Destination, row.Parameters, blacklist);
+                 AsanakApiResult<List<long>> res = await _apiClient.SendTemplateSmsAsync(
+                    baseUrl, user, pass, templateId, row.Destination, paramMap, blacklist);
 
                 if (res.IsSuccess)
                 {
